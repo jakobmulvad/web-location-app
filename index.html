@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GPS Coordinates</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 40px;
+      width: 360px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 1.1rem;
+      font-weight: 500;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 32px;
+    }
+
+    .coords {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .coord-row {
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .coord-label {
+      font-size: 0.8rem;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .coord-value {
+      font-size: 1.15rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #38bdf8;
+    }
+
+    .coord-value.accuracy {
+      color: #a78bfa;
+      font-size: 1rem;
+    }
+
+    .status {
+      font-size: 0.875rem;
+      color: #64748b;
+      min-height: 1.2em;
+      margin-bottom: 24px;
+    }
+
+    .status.error {
+      color: #f87171;
+    }
+
+    button {
+      background: #0ea5e9;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 28px;
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+      width: 100%;
+    }
+
+    button:hover {
+      background: #38bdf8;
+    }
+
+    button:disabled {
+      background: #334155;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .dot.live {
+      background: #4ade80;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>GPS Coordinates</h1>
+
+    <div class="coords">
+      <div class="coord-row">
+        <span class="coord-label">Latitude</span>
+        <span class="coord-value" id="lat">--</span>
+      </div>
+      <div class="coord-row">
+        <span class="coord-label">Longitude</span>
+        <span class="coord-value" id="lon">--</span>
+      </div>
+      <div class="coord-row">
+        <span class="coord-label">Accuracy</span>
+        <span class="coord-value accuracy" id="acc">--</span>
+      </div>
+    </div>
+
+    <div class="status" id="status">
+      <span class="dot" id="dot"></span>Press the button to get your location
+    </div>
+
+    <button id="btn" onclick="getLocation()">Get My Location</button>
+  </div>
+
+  <script>
+    let watchId = null;
+
+    function getLocation() {
+      if (!navigator.geolocation) {
+        setStatus("Geolocation is not supported by your browser.", true);
+        return;
+      }
+
+      const btn = document.getElementById("btn");
+      const dot = document.getElementById("dot");
+
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        btn.textContent = "Get My Location";
+        dot.classList.remove("live");
+        setStatus("Tracking stopped.");
+        return;
+      }
+
+      btn.textContent = "Stop Tracking";
+      btn.disabled = true;
+      setStatus("Requesting location...");
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          btn.disabled = false;
+          dot.classList.add("live");
+          document.getElementById("lat").textContent = pos.coords.latitude.toFixed(6);
+          document.getElementById("lon").textContent = pos.coords.longitude.toFixed(6);
+          document.getElementById("acc").textContent =
+            pos.coords.accuracy < 1000
+              ? `±${Math.round(pos.coords.accuracy)} m`
+              : `±${(pos.coords.accuracy / 1000).toFixed(1)} km`;
+          setStatus("Live — updates automatically");
+        },
+        (err) => {
+          btn.disabled = false;
+          btn.textContent = "Get My Location";
+          dot.classList.remove("live");
+          watchId = null;
+          const messages = {
+            1: "Permission denied. Please allow location access.",
+            2: "Position unavailable. Check your device settings.",
+            3: "Request timed out. Try again.",
+          };
+          setStatus(messages[err.code] || "An unknown error occurred.", true);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById("status");
+      const dot = document.getElementById("dot");
+      el.className = "status" + (isError ? " error" : "");
+      el.innerHTML = `<span class="dot${dot.classList.contains("live") ? " live" : ""}"></span>${msg}`;
+    }
+  </script>
+</body>
+</html>
