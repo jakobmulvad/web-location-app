@@ -127,6 +127,31 @@
       0%, 100% { opacity: 1; }
       50% { opacity: 0.3; }
     }
+
+    .coord-value.distance {
+      color: #fb923c;
+    }
+
+    .pin-section {
+      margin-top: 24px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .pin-section button {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 0.875rem;
+    }
+
+    #btn-clear-pin {
+      background: #334155;
+      color: #94a3b8;
+    }
+
+    #btn-clear-pin:hover:not(:disabled) {
+      background: #475569;
+    }
   </style>
 </head>
 <body>
@@ -146,6 +171,10 @@
         <span class="coord-label">Accuracy</span>
         <span class="coord-value accuracy" id="acc">--</span>
       </div>
+      <div class="coord-row" id="distance-row" style="display:none">
+        <span class="coord-label">To pin</span>
+        <span class="coord-value distance" id="dist">--</span>
+      </div>
     </div>
 
     <div class="status" id="status">
@@ -153,10 +182,17 @@
     </div>
 
     <button id="btn" onclick="getLocation()">Get My Location</button>
+
+    <div class="pin-section">
+      <button id="btn-drop-pin" onclick="dropPin()" disabled>Drop Pin Here</button>
+      <button id="btn-clear-pin" onclick="clearPin()" disabled>Clear Pin</button>
+    </div>
   </div>
 
   <script>
     let watchId = null;
+    let currentPos = null;
+    let pin = null;
 
     function getLocation() {
       if (!navigator.geolocation) {
@@ -170,8 +206,10 @@
       if (watchId !== null) {
         navigator.geolocation.clearWatch(watchId);
         watchId = null;
+        currentPos = null;
         btn.textContent = "Get My Location";
         dot.classList.remove("live");
+        document.getElementById("btn-drop-pin").disabled = true;
         setStatus("Tracking stopped.");
         return;
       }
@@ -184,19 +222,24 @@
         (pos) => {
           btn.disabled = false;
           dot.classList.add("live");
+          currentPos = pos.coords;
           document.getElementById("lat").textContent = pos.coords.latitude.toFixed(6);
           document.getElementById("lon").textContent = pos.coords.longitude.toFixed(6);
           document.getElementById("acc").textContent =
             pos.coords.accuracy < 1000
               ? `±${Math.round(pos.coords.accuracy)} m`
               : `±${(pos.coords.accuracy / 1000).toFixed(1)} km`;
+          document.getElementById("btn-drop-pin").disabled = false;
           setStatus("Live — updates automatically");
+          if (pin) updateDistance(pos.coords);
         },
         (err) => {
           btn.disabled = false;
           btn.textContent = "Get My Location";
           dot.classList.remove("live");
           watchId = null;
+          currentPos = null;
+          document.getElementById("btn-drop-pin").disabled = true;
           const messages = {
             1: "Permission denied. Please allow location access.",
             2: "Position unavailable. Check your device settings.",
@@ -206,6 +249,39 @@
         },
         { enableHighAccuracy: true, timeout: 10000 }
       );
+    }
+
+    function dropPin() {
+      if (!currentPos) return;
+      pin = { lat: currentPos.latitude, lon: currentPos.longitude };
+      document.getElementById("btn-clear-pin").disabled = false;
+      document.getElementById("distance-row").style.display = "";
+      updateDistance(currentPos);
+    }
+
+    function clearPin() {
+      pin = null;
+      document.getElementById("distance-row").style.display = "none";
+      document.getElementById("btn-clear-pin").disabled = true;
+      document.getElementById("dist").textContent = "--";
+    }
+
+    function updateDistance(coords) {
+      const d = haversine(coords.latitude, coords.longitude, pin.lat, pin.lon);
+      document.getElementById("dist").textContent =
+        d < 1000
+          ? `${Math.round(d)} m`
+          : `${(d / 1000).toFixed(2)} km`;
+    }
+
+    function haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371000; // metres
+      const φ1 = lat1 * Math.PI / 180;
+      const φ2 = lat2 * Math.PI / 180;
+      const Δφ = (lat2 - lat1) * Math.PI / 180;
+      const Δλ = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(Δφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
     function setStatus(msg, isError = false) {
